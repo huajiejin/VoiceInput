@@ -60,3 +60,34 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# VoiceInput 本机构建和签名
+build/
+.signing-identity
+.DS_Store
+.swiftpm/
+DerivedData/
+*.app/
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+
+# 本地配置、日志和开发工具缓存
+.env
+.env.*
+!.env.example
+*.log
+__pycache__/
+*.pyc
+.claude/
+.codex/
+
+# 录音和转写历史。安装包需要自带连接测试样音。
+Recordings/
+InProgress/
+history.jsonl
+*.wav
+!/Resources/test.wav
