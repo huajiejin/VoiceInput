@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 # 想改名字或标识，改这几行就行。改名后数据文件夹会变，权限也要重新授予。
 APP_NAME="VoiceInput"
 BUNDLE_ID="local.voiceinput"
-VERSION="1.2"
+VERSION="1.4"
 
 PRODUCT="VoiceInput"                         # Package.swift 里的名字，不用改
 LOCAL_CERT="VoiceInput Local Signing"        # scripts/create-cert.sh 创建的证书

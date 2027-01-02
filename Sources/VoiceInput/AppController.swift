@@ -328,7 +328,10 @@ final class AppController: ObservableObject {
             hasSucceededOnce = true
             UserDefaults.standard.set(true, forKey: Self.succeededKey)
         }
-        if outcome == .inserted || outcome == .attempted { finishOnboarding() }
+        switch outcome {
+        case .inserted, .attempted, .copiedRemote: finishOnboarding()
+        case .copied: break
+        }
         let (message, seconds) = describe(outcome)
         jobFinished(message, for: seconds)
     }
@@ -340,6 +343,9 @@ final class AppController: ObservableObject {
             return (.init(kind: .success, title: "已插入"), 1.2)
         case .attempted:
             return (.init(kind: .success, title: "已尝试插入", detail: "如果没看到文字，按 ⌘V 粘贴"), 3)
+        case .copiedRemote(let sent):
+            let title = sent ? "已复制到远程，按 ⌘V 粘贴" : "已复制，请在远程按 ⌘V 粘贴"
+            return (.init(kind: .info, title: title, detail: "Screen Sharing 中不会自动插入文字"), 8)
         case .copied(.noTextField):
             return (.init(kind: .info, title: copied, detail: "当前没有可以输入的位置"), 4)
         case .copied(.secureField):
@@ -378,16 +384,12 @@ final class AppController: ObservableObject {
 
     // MARK: 菜单和历史记录里的操作
 
-    func pasteLast() {
-        guard let text = history.latestText else {
-            hud.show(.init(kind: .info, title: "还没有可以粘贴的文字"), for: 2)
+    func copyLast() {
+        guard history.copyLatest() else {
+            hud.show(.init(kind: .info, title: "还没有可以复制的文字"), for: 2)
             return
         }
-        Task {
-            try? await Task.sleep(nanoseconds: 250_000_000)   // 等菜单收起、焦点回到原来的程序
-            let (message, seconds) = describe(await insert(text, mayPaste: true))
-            hud.show(message, for: seconds)
-        }
+        hud.show(.init(kind: .success, title: "已复制，按 ⌘V 粘贴"), for: 2)
     }
 
     /// 重新转写，只更新历史记录，不插入文字。

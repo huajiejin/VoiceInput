@@ -9,12 +9,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private var images: [String: NSImage] = [:]
     private var cancellable: AnyCancellable?
 
-    private let pasteItem: NSMenuItem
+    private let copyItem: NSMenuItem
     private let setupItem: NSMenuItem
 
     init(controller: AppController) {
         self.controller = controller
-        pasteItem = ActionMenuItem("粘贴上一条") { controller.pasteLast() }
+        copyItem = ActionMenuItem("复制上一条") { controller.copyLast() }
         setupItem = ActionMenuItem("继续完成设置…") { controller.openOnboarding() }
         super.init()
 
@@ -22,7 +22,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.autoenablesItems = false
         menu.delegate = self
         menu.addItem(setupItem)
-        menu.addItem(pasteItem)
+        menu.addItem(copyItem)
         menu.addItem(ActionMenuItem("历史记录") { controller.openHistory() })
         menu.addItem(ActionMenuItem("打开录音文件夹") { controller.history.openRecordingsFolder() })
         menu.addItem(.separator())
@@ -38,7 +38,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        pasteItem.isEnabled = controller.history.latestText != nil
+        copyItem.isEnabled = controller.history.latestText != nil
         setupItem.isHidden = controller.issues.isEmpty
     }
 

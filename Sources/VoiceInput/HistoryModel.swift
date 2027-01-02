@@ -69,6 +69,14 @@ final class HistoryModel: ObservableObject {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }
+
+    @discardableResult
+    func copyLatest() -> Bool {
+        guard let text = latestText else { return false }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        return true
+    }
 }
 
 /// 播放历史录音，同一时间只放一条。

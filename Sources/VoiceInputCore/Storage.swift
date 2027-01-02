@@ -71,7 +71,7 @@ public final class HistoryStore {
         recover()
     }
 
-    /// 最近一条有文字的记录，供「粘贴上一条」使用。
+    /// 最近一条有文字的记录，供「复制上一条」使用。
     public var latestText: String? { records.first(where: { $0.hasText })?.text }
 
     public func record(id: UUID) -> HistoryRecord? { records.first { $0.id == id } }

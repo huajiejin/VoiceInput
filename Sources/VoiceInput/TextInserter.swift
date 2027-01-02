@@ -14,6 +14,8 @@ final class TextInserter {
         case attempted
         /// 没有粘贴，文字留在剪贴板。
         case copied(Reason)
+        /// 远程控制中不模拟按键。文字已复制；`sent` 表示是否已通过 Screen Sharing 的菜单发到远程剪贴板。
+        case copiedRemote(sent: Bool)
     }
 
     enum Reason: Equatable {
@@ -66,6 +68,12 @@ final class TextInserter {
             }
         }
 
+        // 远程控制程序只把模拟按键当成普通按键转发，Command 会丢，变成输入一个 v。
+        // 后台发给指定程序的按键也不携带它能转发的物理键码，所以不模拟粘贴，只走剪贴板。
+        if let app, RemoteInput.isClipboardOnly(bundleID: app.bundleIdentifier) {
+            return await copyForRemote(text, app: app, board: board)
+        }
+
         let target = await findTarget()
         switch target.kind {
         case .secure: return leaveOnClipboard(.secureField)
@@ -111,6 +119,18 @@ final class TextInserter {
                 && NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
         }
         return false
+    }
+
+    // MARK: 远程控制
+
+    /// 远程控制时只复制，绝不发送模拟按键。Screen Sharing 的「发送剪贴板」菜单可以把文字立即送到远程。
+    private func copyForRemote(_ text: String, app: NSRunningApplication, board: NSPasteboard) async -> Outcome {
+        // 和「历史记录 → 复制」用同一种写法，免得 Screen Sharing 不追踪带自定义标记的剪贴板内容。
+        Self.writePlain(text, to: board)
+        let sent = await ScreenSharingClipboard.send(to: app.processIdentifier)
+        if sent { try? await Task.sleep(nanoseconds: 250_000_000) }
+        // 不恢复剪贴板：用户还要在远程按 ⌘V。
+        return .copiedRemote(sent: sent)
     }
 
     // MARK: 目标输入框
@@ -181,6 +201,16 @@ final class TextInserter {
         board.writeObjects([item])
     }
 
+    /// 普通字符串写入，和用户在历史记录里点「复制文字」完全一样。
+    private static func writePlain(_ text: String, to board: NSPasteboard) {
+        board.clearContents()
+        board.setString(text, forType: .string)
+    }
+
+    private static func post(_ event: CGEvent, to pid: pid_t?) {
+        if let pid { event.postToPid(pid) } else { event.post(tap: .cghidEventTap) }
+    }
+
     /// 用户还按着 ⇧ 之类的键时，⌘V 会变成别的快捷键，先等松开。
     private func waitForModifiersReleased() async {
         for _ in 0..<40 {
@@ -199,7 +229,7 @@ final class TextInserter {
         for event in [down, up] {
             event.flags = .maskCommand
             event.setIntegerValueField(.eventSourceUserData, value: KeyMonitor.syntheticEventTag)
-            if let pid { event.postToPid(pid) } else { event.post(tap: .cghidEventTap) }
+            post(event, to: pid)
         }
         return true
     }
@@ -228,6 +258,47 @@ private struct PasteboardBackup {
         }
         _ = board.prepareForNewContents(with: .currentHostOnly)
         if !restored.isEmpty { board.writeObjects(restored) }
+    }
+}
+
+/// 通过辅助功能点 Screen Sharing 的「发送剪贴板」菜单，把本地剪贴板立即送到远程。
+private enum ScreenSharingClipboard {
+    private static let editTitles: Set<String> = ["编辑", "edit"]
+    private static let sendTitles: Set<String> = ["发送剪贴板", "send clipboard"]
+    private static let queue = DispatchQueue(label: "voiceinput.screen-sharing-clipboard", qos: .userInitiated)
+
+    static func send(to pid: pid_t) async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: press(pid)) }
+        }
+    }
+
+    private static func press(_ pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 0.5)
+        guard let bar = attribute(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return false }
+        for barItem in children(bar as! AXUIElement) where editTitles.contains(title(barItem).lowercased()) {
+            for menu in children(barItem) {
+                for item in children(menu) where sendTitles.contains(title(item).lowercased()) {
+                    if let enabled = attribute(item, kAXEnabledAttribute) as? Bool, !enabled { continue }
+                    return AXUIElementPerformAction(item, kAXPressAction as CFString) == .success
+                }
+            }
+        }
+        return false
+    }
+
+    private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+    }
+
+    private static func children(_ element: AXUIElement) -> [AXUIElement] {
+        attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+    }
+
+    private static func title(_ element: AXUIElement) -> String {
+        attribute(element, kAXTitleAttribute) as? String ?? ""
     }
 }
 

@@ -30,6 +30,20 @@ public enum FocusKind: Equatable, Sendable {
     }
 }
 
+/// 远程控制程序不能按普通程序的方式模拟粘贴。
+public enum RemoteInput {
+    private static let clipboardOnlyBundleIDs: Set<String> = ["com.apple.ScreenSharing"]
+
+    /// 当前程序是不是只能通过剪贴板输入文字。
+    ///
+    /// Screen Sharing 只把模拟按键当成普通按键转发，Command 会丢，结果变成输入一个 `v`；
+    /// 后台发给它的按键也不携带它能转发的物理键码。因此这类程序不模拟粘贴，只复制并提示手动按 ⌘V。
+    public static func isClipboardOnly(bundleID: String?) -> Bool {
+        guard let bundleID else { return false }
+        return clipboardOnlyBundleIDs.contains(bundleID)
+    }
+}
+
 /// 粘贴前后从输入框读到的信息，全部以 UTF-16 计。
 public struct FieldSnapshot: Equatable, Sendable {
     public var selection: NSRange?

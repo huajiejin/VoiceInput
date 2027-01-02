@@ -1,10 +1,11 @@
-import XCTest
+import Foundation
+import Testing
 @testable import VoiceInputCore
 
-final class TranscriptionTests: XCTestCase {
+struct TranscriptionTests {
     private let model = "ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0"
 
-    func testMultipartBody() {
+    @Test func multipartBody() {
         let body = MultipartBody.make(boundary: "B", model: model, fileName: "a\"b.wav", wav: Data([1, 2, 13, 10]))
         var expected = Data("""
         --B\r
@@ -23,34 +24,34 @@ final class TranscriptionTests: XCTestCase {
         """.utf8)
         expected.append(Data([1, 2, 13, 10]))
         expected.append(Data("\r\n--B--\r\n".utf8))
-        XCTAssertEqual(body, expected)
+        #expect(body == expected)
     }
 
-    func testRequestHeaders() throws {
+    @Test func requestHeaders() throws {
         var config = try TranscriptionConfig.make(baseURL: "http://127.0.0.1:9931/v1", model: model, apiKey: nil).get()
         var request = TranscriptionClient.makeRequest(config: config, boundary: "B", fileName: "a.wav", wav: Data())
-        XCTAssertEqual(request.httpMethod, "POST")
-        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
-        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "multipart/form-data; boundary=B")
-        XCTAssertEqual(request.timeoutInterval, 120)
+        #expect(request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(request.value(forHTTPHeaderField: "Content-Type") == "multipart/form-data; boundary=B")
+        #expect(request.timeoutInterval == 120)
         config.apiKey = "k"
         request = TranscriptionClient.makeRequest(config: config, boundary: "B", fileName: "a.wav", wav: Data())
-        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer k")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer k")
     }
 
     private func parse(_ status: Int, _ json: String) -> Result<String, TranscriptionError> {
         TranscriptionResponse.parse(status: status, body: Data(json.utf8), model: model)
     }
 
-    func testSuccessReadsOnlyTopLevelText() {
-        XCTAssertEqual(parse(200, #"{"text":" 你好 world\n","usage":{"text":"no"},"error":null}"#), .success("你好 world"))
-        XCTAssertEqual(parse(200, #"{"text":""}"#), .success(""))
-        XCTAssertEqual(parse(200, #"{"result":{"text":"x"}}"#), .failure(.unexpectedResponse))
-        XCTAssertEqual(parse(200, "<html></html>"), .failure(.unexpectedResponse))
-        XCTAssertEqual(parse(200, ""), .failure(.unexpectedResponse))
+    @Test func successReadsOnlyTopLevelText() {
+        #expect(parse(200, #"{"text":" 你好 world\n","usage":{"text":"no"},"error":null}"#) == .success("你好 world"))
+        #expect(parse(200, #"{"text":""}"#) == .success(""))
+        #expect(parse(200, #"{"result":{"text":"x"}}"#) == .failure(.unexpectedResponse))
+        #expect(parse(200, "<html></html>") == .failure(.unexpectedResponse))
+        #expect(parse(200, "") == .failure(.unexpectedResponse))
     }
 
-    func testErrorsAreDistinguished() {
+    @Test func errorsAreDistinguished() {
         let cases: [(Int, String, TranscriptionError)] = [
             (401, #"{"error":{"message":"Incorrect API key"}}"#, .unauthorized(status: 401)),
             (403, "", .unauthorized(status: 403)),
@@ -69,18 +70,18 @@ final class TranscriptionTests: XCTestCase {
             (502, "<html>", .server(status: 502, message: nil)),
         ]
         for (status, body, expected) in cases {
-            XCTAssertEqual(parse(status, body), .failure(expected), "\(status) \(body)")
+            #expect(parse(status, body) == .failure(expected), "\(status) \(body)")
         }
     }
 
-    func testURLErrors() throws {
+    @Test func urlErrors() throws {
         let loopback = try Endpoint.parse("http://127.0.0.1:1/v1").get()
         let lan = try Endpoint.parse("http://192.168.1.2:1/v1").get()
         let remote = try Endpoint.parse("https://api.example.com/v1").get()
-        XCTAssertEqual(TranscriptionError.from(urlErrorCode: NSURLErrorTimedOut, endpoint: remote), .timedOut)
-        XCTAssertEqual(TranscriptionError.from(urlErrorCode: NSURLErrorCannotConnectToHost, endpoint: loopback), .cannotConnect(localNetwork: false))
-        XCTAssertEqual(TranscriptionError.from(urlErrorCode: NSURLErrorNotConnectedToInternet, endpoint: lan), .cannotConnect(localNetwork: true))
-        XCTAssertEqual(TranscriptionError.from(urlErrorCode: NSURLErrorNotConnectedToInternet, endpoint: remote), .offline)
-        XCTAssertTrue(TranscriptionError.cannotConnect(localNetwork: true).fullMessage.contains("本地网络"))
+        #expect(TranscriptionError.from(urlErrorCode: NSURLErrorTimedOut, endpoint: remote) == .timedOut)
+        #expect(TranscriptionError.from(urlErrorCode: NSURLErrorCannotConnectToHost, endpoint: loopback) == .cannotConnect(localNetwork: false))
+        #expect(TranscriptionError.from(urlErrorCode: NSURLErrorNotConnectedToInternet, endpoint: lan) == .cannotConnect(localNetwork: true))
+        #expect(TranscriptionError.from(urlErrorCode: NSURLErrorNotConnectedToInternet, endpoint: remote) == .offline)
+        #expect(TranscriptionError.cannotConnect(localNetwork: true).fullMessage.contains("本地网络"))
     }
 }
