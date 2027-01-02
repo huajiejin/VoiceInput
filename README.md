@@ -1,16 +1,56 @@
 # VoiceInput
 
-macOS 菜单栏语音输入工具：按住**右 Option** 说话，松开后转写，文字自动插入光标位置。
+一个很小的原生 macOS 菜单栏语音输入工具：按住**右 Option** 说话，松开后转写，文字直接出现在光标位置。
 
-使用你自己配置的转写服务（兼容 OpenAI `/audio/transcriptions` 接口，返回 `json`），程序不内置模型，也不向其他任何地址发送数据。
+它只做这一件事，没有第三方依赖，没有账号和遥测，也不内置模型或云服务。文字只会发给你自己配置的转写地址；日志不记录转写内容、API Key 和接口地址；录音与历史只保存在本机。
+
+适合这样的人：
+
+- 已经在本机运行本地模型，想要一个轻量、好控制的语音输入入口。
+- 喜欢原生小工具，不想要 Electron、订阅或云端输入法。
+- 在意隐私和依赖，希望代码自己能看明白、能改、能审计。
 
 > **目前的状态**：已在 macOS 27.3.1 上安装使用。普通程序可以自动插入；Screen Sharing 远程控制时不模拟粘贴，而是把文字复制到远程剪贴板，再按 ⌘V 粘贴；菜单「复制上一条」也已实测可用。
+
+## 配合本地模型使用
+
+这是目前推荐的方式：本地运行一个兼容 OpenAI `/audio/transcriptions` 的转写服务，VoiceInput 只负责录音、转写和插入文字。
+
+一个已经实际使用、效果不错的组合是 **Llama + Qwen3-ASR**。实测中英文混合识别效果和速度都不错：
+
+1. 安装 [Llama](https://llama.app)：
+
+   ```bash
+   brew install --cask llama-app
+   ```
+
+   也可以从 [llama.app](https://llama.app) 或 [Releases](https://github.com/ggml-org/Llama-macOS/releases) 下载。
+
+2. 在 Llama 里添加模型 `ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0`。如果使用 llama.cpp 命令行，等价命令是：
+
+   ```bash
+   llama serve -hf ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0
+   ```
+
+   Llama 会在本机启动服务，默认地址是 `http://localhost:9931/v1`。
+
+3. 打开 VoiceInput 的引导或设置，填写：
+
+   | 项目 | 填写内容 |
+   |---|---|
+   | Base URL | `http://127.0.0.1:9931/v1` |
+   | 模型名 | `ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0` |
+   | API Key | 留空 |
+
+   点「测试连接」，通过后就能用了。
+
+只要是兼容 OpenAI `/audio/transcriptions`、返回 `json` 的服务都可以用同样的方式配置。
 
 ## 需要什么
 
 - macOS 14 或更新
 - Xcode 16 以上，或者只装命令行工具：`xcode-select --install`（不用安装完整 Xcode）
-- 一个转写服务，例如 `http://127.0.0.1:9931/v1`
+- 一个转写服务，例如上面的本地 Llama 服务 `http://127.0.0.1:9931/v1`
 
 ## 编译和安装
 
