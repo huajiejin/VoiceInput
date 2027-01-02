@@ -20,7 +20,7 @@ enum KeychainStore {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(request as CFDictionary, &result)
         guard status == errSecSuccess, let data = result as? Data else {
-            if status != errSecItemNotFound { AppInfo.log.error("keychain read failed: \(status)") }
+            if status != errSecItemNotFound { AppInfo.logError(.keychainReadFailed, code: Int(status)) }
             return nil
         }
         return String(data: data, encoding: .utf8)
@@ -41,7 +41,7 @@ enum KeychainStore {
             item[kSecAttrLabel as String] = "\(AppInfo.name) API Key"
             status = SecItemAdd(item as CFDictionary, nil)
         }
-        if status != errSecSuccess { AppInfo.log.error("keychain write failed: \(status)") }
+        if status != errSecSuccess { AppInfo.logError(.keychainWriteFailed, code: Int(status)) }
         return status == errSecSuccess
     }
 }

@@ -32,7 +32,7 @@ final class HistoryModel: ObservableObject {
             try store.save(record)
             return true
         } catch {
-            AppInfo.log.error("history write failed: \((error as NSError).code)")
+            AppInfo.logError(.historyWriteFailed, code: (error as NSError).code)
             return false
         }
     }
@@ -43,7 +43,7 @@ final class HistoryModel: ObservableObject {
         do {
             return try store.addRecording(id: id, createdAt: createdAt, duration: duration, model: model)
         } catch {
-            AppInfo.log.error("recording save failed: \((error as NSError).code)")
+            AppInfo.logError(.recordingSaveFailed, code: (error as NSError).code)
             // 文件已就位、只是历史没写进磁盘时，内存里的记录仍然可用。
             return store.record(id: id)
         }

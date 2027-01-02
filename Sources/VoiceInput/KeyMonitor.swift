@@ -68,7 +68,7 @@ final class KeyMonitor {
 
     fileprivate func reenable() {
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-        AppInfo.log.notice("event tap re-enabled")
+        AppInfo.logNotice(.eventTapReenabled)
     }
 
     fileprivate func handle(type: CGEventType, keyCode: Int64, flags: UInt64, tag: Int64) {

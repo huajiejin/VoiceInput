@@ -5,8 +5,31 @@ import os
 enum AppInfo {
     static let name = (Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String) ?? "VoiceInput"
     static let bundleID = Bundle.main.bundleIdentifier ?? "local.voiceinput"
-    /// 只记录状态和错误码。不要写转写内容、API Key 或接口地址。
-    static let log = Logger(subsystem: bundleID, category: "app")
+
+    /// 日志只允许固定的状态名和数字错误码，不提供写入任意字符串的接口。
+    /// 这样转写内容、API Key 和接口地址不会因为以后新增日志调用而泄露。
+    enum LogEvent: String {
+        case relaunchFailed = "relaunch failed"
+        case keychainReadFailed = "keychain read failed"
+        case keychainWriteFailed = "keychain write failed"
+        case historyWriteFailed = "history write failed"
+        case recordingSaveFailed = "recording save failed"
+        case eventTapReenabled = "event tap re-enabled"
+    }
+
+    private static let log = Logger(subsystem: bundleID, category: "app")
+
+    static func logError(_ event: LogEvent, code: Int? = nil) {
+        if let code {
+            log.error("\(event.rawValue, privacy: .public): \(code, privacy: .public)")
+        } else {
+            log.error("\(event.rawValue, privacy: .public)")
+        }
+    }
+
+    static func logNotice(_ event: LogEvent) {
+        log.notice("\(event.rawValue, privacy: .public)")
+    }
 
     /// 单次录音上限。
     static let maxRecordingSeconds: TimeInterval = 600
@@ -23,7 +46,7 @@ enum AppInfo {
             try process.run()
             NSApp.terminate(nil)
         } catch {
-            AppInfo.log.error("relaunch failed")
+            AppInfo.logError(.relaunchFailed)
         }
     }
 }
